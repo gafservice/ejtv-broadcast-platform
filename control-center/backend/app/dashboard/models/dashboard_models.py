@@ -7,6 +7,7 @@ from datetime import datetime
 
 from app.dashboard.models.capacity_panel import CapacityPanelData
 from app.dashboard.models.incoming_panel import IncomingPanelData
+from app.noc.current_state.media_observation_current_state import MediaObservationCurrentState
 from app.noc.domain.node_snapshot import NodeSnapshot
 
 from app.domain.streaming import StreamingHealth
@@ -107,3 +108,4 @@ class DashboardData:
     capacity: CapacityPanelData | None = None
     incoming: IncomingPanelData | None = None
     transport_quality_observations: tuple[TransportQualityObservation, ...] = ()
+    media_observation_current_states: tuple[MediaObservationCurrentState, ...] = ()

@@ -90,6 +90,13 @@ def test_media_operational_cycle_runtime_receives_shared_current_state_repositor
         "get_media_health_current_state_repository",
         lambda: repository,
     )
+    observation_repository = object()
+
+    monkeypatch.setattr(
+        dependencies,
+        "get_media_observation_current_state_repository",
+        lambda: observation_repository,
+    )
 
     monkeypatch.setattr(
         dependencies,
@@ -105,12 +112,16 @@ def test_media_operational_cycle_runtime_receives_shared_current_state_repositor
             *,
             operational_runtime,
             current_state_repository,
+            media_observation_repository,
         ):
             captured["operational_runtime"] = (
                 operational_runtime
             )
             captured["current_state_repository"] = (
                 current_state_repository
+            )
+            captured["media_observation_repository"] = (
+                media_observation_repository
             )
 
     monkeypatch.setattr(
@@ -138,4 +149,9 @@ def test_media_operational_cycle_runtime_receives_shared_current_state_repositor
     assert (
         captured["current_state_repository"]
         is repository
+    )
+
+    assert (
+        captured["media_observation_repository"]
+        is observation_repository
     )

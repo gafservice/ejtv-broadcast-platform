@@ -93,6 +93,13 @@ def test_build_dashboard_application_composes_shared_read_dependencies() -> None
             )
         )
 
+        media_observation_repository_class = stack.enter_context(
+            patch(
+                "app.dashboard.live_monitor."
+                "SQLiteMediaObservationCurrentStateRepository"
+            )
+        )
+
         capacity_service_class = stack.enter_context(
             patch(
                 "app.dashboard.live_monitor.CapacityService"
@@ -679,6 +686,9 @@ def test_build_dashboard_application_composes_shared_read_dependencies() -> None
         signal_health_current_state_repository=(
             signal_current_state_repository_class.return_value
         ),
+            media_observation_current_state_repository=(
+                media_observation_repository_class.return_value
+            ),
     )
 
 
@@ -724,6 +734,13 @@ def test_build_dashboard_application_disables_temporal_health_without_policy() -
             patch(
                 "app.dashboard.live_monitor."
                 "SQLiteSignalHealthCurrentStateRepository"
+            )
+        )
+
+        stack.enter_context(
+            patch(
+                "app.dashboard.live_monitor."
+                "SQLiteMediaObservationCurrentStateRepository"
             )
         )
 
@@ -1169,6 +1186,13 @@ def test_build_dashboard_application_composes_stream_health_event_runtime() -> N
             )
         )
 
+        stack.enter_context(
+            patch(
+                "app.dashboard.live_monitor."
+                "SQLiteMediaObservationCurrentStateRepository"
+            )
+        )
+
         history_database = Mock()
         history_database_class.return_value = history_database
 
@@ -1511,6 +1535,13 @@ def test_build_dashboard_application_wires_signal_health_current_state_reader(
             patch(
                 "app.dashboard.live_monitor.SQLiteHistoryDatabase",
                 return_value=history_database,
+            )
+        )
+
+        stack.enter_context(
+            patch(
+                "app.dashboard.live_monitor."
+                "SQLiteMediaObservationCurrentStateRepository"
             )
         )
 

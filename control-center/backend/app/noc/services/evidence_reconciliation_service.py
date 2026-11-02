@@ -16,6 +16,7 @@ from datetime import datetime
 from app.noc.domain.node_id import NodeId
 from app.noc.domain.node_instance import NodeInstanceId
 from app.noc.history.evidence_writer import EvidenceWriter
+from app.noc.history.jsonl_evidence_writer import JsonlEvidenceWriter
 from app.noc.history.repository import (
     AlarmHistoryRepository,
     EventHistoryRepository,
@@ -96,13 +97,27 @@ class EvidenceReconciliationService:
             )
         )
 
-        for record in events:
-            self._evidence_writer.append_event(record)
+        if isinstance(
+            self._evidence_writer,
+            JsonlEvidenceWriter,
+        ):
+            self._evidence_writer.append_events_batch(events)
+        else:
+            for record in events:
+                self._evidence_writer.append_event(record)
 
-        for transition in transitions:
-            self._evidence_writer.append_alarm_transition(
-                transition
+        if isinstance(
+            self._evidence_writer,
+            JsonlEvidenceWriter,
+        ):
+            self._evidence_writer.append_alarm_transitions_batch(
+                transitions
             )
+        else:
+            for transition in transitions:
+                self._evidence_writer.append_alarm_transition(
+                    transition
+                )
 
         return EvidenceReconciliationResult(
             events_replayed=len(events),

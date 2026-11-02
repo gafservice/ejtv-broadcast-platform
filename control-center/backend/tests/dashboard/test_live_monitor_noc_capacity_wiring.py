@@ -110,6 +110,13 @@ def test_build_dashboard_application_composes_canonical_capacity_services():
 
         stack.enter_context(
             patch(
+                "app.dashboard.live_monitor."
+                "SQLiteMediaObservationCurrentStateRepository"
+            )
+        )
+
+        stack.enter_context(
+            patch(
                 "app.dashboard.live_monitor.NodeMediaProfileLoader"
             )
         )
@@ -360,6 +367,13 @@ def test_build_dashboard_application_wires_capacity_initializer():
         stack.enter_context(
             patch(
                 "app.dashboard.live_monitor.SQLiteHistoryDatabase"
+            )
+        )
+
+        stack.enter_context(
+            patch(
+                "app.dashboard.live_monitor."
+                "SQLiteMediaObservationCurrentStateRepository"
             )
         )
 

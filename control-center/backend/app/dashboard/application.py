@@ -80,6 +80,7 @@ from app.noc.domain.node_instance import NodeInstanceId
 from app.noc.current_state.signal_health_current_state import (
     SignalHealthCurrentStateRepository,
 )
+from app.noc.current_state.media_observation_current_state import MediaObservationCurrentStateRepository
 from app.noc.current_state.repository import (
     NodeHealthDiagnosticRepository,
 )
@@ -259,6 +260,7 @@ class DashboardApplication:
         signal_health_current_state_repository: (
             SignalHealthCurrentStateRepository | None
         ) = None,
+        media_observation_current_state_repository: MediaObservationCurrentStateRepository | None = None,
         incoming_transport_bitrate_window: IncomingTransportBitrateWindow | None = None,
     ) -> None:
         self._noc_capacity_initializer = noc_capacity_initializer
@@ -350,6 +352,9 @@ class DashboardApplication:
         self._expected_incoming_origins = expected_incoming_origins
         self._signal_health_current_state_repository = (
             signal_health_current_state_repository
+        )
+        self._media_observation_current_state_repository = (
+            media_observation_current_state_repository
         )
 
         self._incoming_transport_bitrate_window = (
@@ -882,22 +887,26 @@ class DashboardApplication:
                 )
 
         if self._history_query_service is not None:
-            event_history_records = (
-                self._history_query_service.recent_events(
+            recent_viewport = self._navigation_state.recent_events
+
+            event_history_page = (
+                self._history_query_service.recent_events_page(
                     node_id=self._node_id,
                     instance_id=self._instance_id,
+                    offset=recent_viewport.offset,
+                    page_size=recent_viewport.page_size,
                 )
             )
 
             event_records = tuple(
                 record.event
-                for record in event_history_records
+                for record in event_history_page.events
             )
 
             recent_events = (
-                self._dashboard_service.build_recent_events_panel(
+                self._dashboard_service.build_recent_events_page_panel(
                     events=event_records,
-                    viewport=self._navigation_state.recent_events,
+                    total_items=event_history_page.total_items,
                 )
             )
 
@@ -940,6 +949,31 @@ class DashboardApplication:
 
             signal_health_current_states = tuple(states)
 
+        media_observation_current_states = ()
+
+        if self._media_observation_current_state_repository is not None:
+            states = []
+
+            for profile in self._media_profiles:
+                if profile.path_name is None:
+                    continue
+
+                try:
+                    state = (
+                        self._media_observation_current_state_repository.latest(
+                            profile_id=profile.profile_id,
+                            service_id=profile.service_id,
+                            path_name=profile.path_name,
+                        )
+                    )
+                except Exception:
+                    continue
+
+                if state is not None:
+                    states.append(state)
+
+            media_observation_current_states = tuple(states)
+
         snapshot_kwargs = {
             "hostname": system_info.hostname,
             "mediamtx_online": api_online,
@@ -961,6 +995,9 @@ class DashboardApplication:
             "noc_snapshot": noc_snapshot,
             "signal_health_current_states": (
                 signal_health_current_states
+            ),
+            "media_observation_current_states": (
+                media_observation_current_states
             ),
             "alarm_records": alarm_records,
             "source_configurations": source_configurations,

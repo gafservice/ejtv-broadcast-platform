@@ -57,6 +57,10 @@ from app.dashboard.renderers.incoming_signal_cards_renderer import (
 from app.dashboard.renderers.incoming_transport_cards_renderer import (
     IncomingTransportCardsRenderer,
 )
+from app.dashboard.renderers.incoming_video_cards_renderer import (
+    IncomingVideoCardsRenderer,
+)
+from app.dashboard.renderers.incoming_audio_cards_renderer import IncomingAudioCardsRenderer
 from app.dashboard.renderers.signal_detail_renderer import (
     SignalDetailRenderer,
 )
@@ -275,6 +279,16 @@ class DashboardRenderer:
                         incoming_vertical_geometry is not None
                         and incoming_vertical_geometry.detail_height < 20
                     ),
+                )
+            elif active_tab is IncomingDetailTab.VIDEO:
+                detail_panel = IncomingVideoCardsRenderer().render(
+                    data.media_observation_current_states,
+                    selected_path_name=selected_path_name,
+                )
+            elif active_tab is IncomingDetailTab.AUDIO:
+                detail_panel = IncomingAudioCardsRenderer().render(
+                    data.media_observation_current_states,
+                    selected_path_name=selected_path_name,
                 )
             else:
                 detail_panel = Panel(

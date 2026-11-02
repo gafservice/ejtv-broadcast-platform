@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from app.dashboard.models.panel_viewport import PanelViewport
 from app.dashboard.models.incoming_panel import IncomingPanelData, IncomingRowData
+from app.noc.current_state.media_observation_current_state import MediaObservationCurrentState
 from app.dashboard.services.incoming_transport_bitrate_window import (
     IncomingTransportBitrateStatistics,
 )
@@ -394,6 +395,16 @@ class DashboardService:
                     transport_health_status=(
                         transport_states_by_path[media_path.name][0]
                         .health.transport_status
+                        if len(
+                            transport_states_by_path.get(
+                                media_path.name, ()
+                            )
+                        ) == 1
+                        else None
+                    ),
+                    transport_health_reason=(
+                        transport_states_by_path[media_path.name][0]
+                        .health.transport_reason
                         if len(
                             transport_states_by_path.get(
                                 media_path.name, ()
@@ -1068,6 +1079,73 @@ class DashboardService:
             total_items=len(ordered),
         )
 
+    def build_recent_events_page_panel(
+        self,
+        *,
+        events: tuple[EventRecord, ...],
+        total_items: int,
+    ) -> RecentEventsPanelData:
+        """Build a panel from an already-paginated event page."""
+
+        if not isinstance(events, tuple):
+            raise TypeError(
+                "events must be a tuple"
+            )
+
+        for event in events:
+            if not isinstance(
+                event,
+                EventRecord,
+            ):
+                raise TypeError(
+                    "events must contain "
+                    "EventRecord objects"
+                )
+
+        ordered = sorted(
+            events,
+            key=lambda event: event.timestamp,
+            reverse=True,
+        )
+
+        selected = tuple(ordered)
+
+        rows = tuple(
+            RecentEventRowData(
+                event_id=event.event_id,
+                event_type=event.event_type,
+                severity=event.severity.value,
+                title=event.title,
+                occurred_at=event.timestamp,
+                remote_address=self._attribute_value(
+                    event.attributes,
+                    "remote_address",
+                    fallback=self._attribute_value(
+                        event.attributes,
+                        "remote_ip",
+                    ),
+                ),
+                path=self._attribute_value(
+                    event.attributes,
+                    "path",
+                ),
+                protocol=self._attribute_value(
+                    event.attributes,
+                    "protocol",
+                ),
+                role=self._attribute_value(
+                    event.attributes,
+                    "role",
+                ),
+            )
+            for event in selected
+        )
+
+        return RecentEventsPanelData(
+            events=rows,
+            total_items=total_items,
+        )
+
     @staticmethod
     def _apply_viewport(
         items: tuple,
@@ -1347,6 +1425,7 @@ class DashboardService:
         active_connections_viewport: PanelViewport | None = None,
         incoming: IncomingPanelData | None = None,
         transport_quality_observations: tuple[TransportQualityObservation, ...] = (),
+        media_observation_current_states: tuple[MediaObservationCurrentState, ...] = (),
     ) -> DashboardData:
         """Agrupa todas las secciones del dashboard."""
 
@@ -1367,6 +1446,7 @@ class DashboardService:
             capacity=self.build_capacity_panel(noc_snapshot),
             incoming=incoming,
             transport_quality_observations=transport_quality_observations,
+            media_observation_current_states=media_observation_current_states,
         )
 
     def build_dashboard_from_measurement(
@@ -1400,6 +1480,7 @@ class DashboardService:
         incoming_transport_bitrate_statistics: dict[str, IncomingTransportBitrateStatistics] | None = None,
         incoming_path_stability: dict[str, IncomingPathStability] | None = None,
         transport_quality_observations: tuple[TransportQualityObservation, ...] = (),
+        media_observation_current_states: tuple[MediaObservationCurrentState, ...] = (),
     ) -> DashboardData:
         """Construye el dashboard completo desde snapshot y medición."""
 
@@ -1528,6 +1609,7 @@ class DashboardService:
             sessions=sessions,
             incoming=incoming,
             transport_quality_observations=transport_quality_observations,
+            media_observation_current_states=media_observation_current_states,
             active_connections=active_connections,
             system=system,
             paths=paths,

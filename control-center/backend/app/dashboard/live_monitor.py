@@ -79,6 +79,7 @@ from app.noc.services.alarm_service import AlarmService
 from app.noc.history.sqlite_alarm_repository import (
     SQLiteAlarmHistoryRepository,
 )
+from app.noc.current_state.sqlite_media_observation_current_state_repository import SQLiteMediaObservationCurrentStateRepository
 from app.noc.current_state.sqlite_signal_health_current_state_repository import (
     SQLiteSignalHealthCurrentStateRepository,
 )
@@ -255,6 +256,12 @@ def build_dashboard_application() -> DashboardApplication:
         )
     )
 
+    media_observation_current_state_repository = (
+        SQLiteMediaObservationCurrentStateRepository(
+            history_database
+        )
+    )
+
     event_history_repository = (
         SQLiteEventHistoryRepository(
             history_database
@@ -395,6 +402,9 @@ def build_dashboard_application() -> DashboardApplication:
         expected_incoming_origins=expected_incoming_origins,
         signal_health_current_state_repository=(
             signal_health_current_state_repository
+        ),
+        media_observation_current_state_repository=(
+            media_observation_current_state_repository
         ),
     )
 

@@ -74,6 +74,9 @@ from app.noc.current_state.sqlite_node_health_diagnostic_repository import (
 from app.noc.current_state.sqlite_media_health_current_state_repository import (
     SQLiteMediaHealthCurrentStateRepository,
 )
+from app.noc.current_state.sqlite_media_observation_current_state_repository import (
+    SQLiteMediaObservationCurrentStateRepository,
+)
 from app.noc.current_state.sqlite_signal_health_current_state_repository import (
     SQLiteSignalHealthCurrentStateRepository,
 )
@@ -494,6 +497,16 @@ def get_media_health_current_state_repository(
     """Construye el current state compartido de Media Health."""
 
     return SQLiteMediaHealthCurrentStateRepository(
+        get_noc_history_database()
+    )
+
+
+@lru_cache
+def get_media_observation_current_state_repository(
+) -> SQLiteMediaObservationCurrentStateRepository:
+    """Build the shared Media Observation current-state repository."""
+
+    return SQLiteMediaObservationCurrentStateRepository(
         get_noc_history_database()
     )
 
@@ -958,6 +971,9 @@ def get_media_operational_cycle_runtime(
         operational_runtime=get_media_operational_runtime(),
         current_state_repository=(
             get_media_health_current_state_repository()
+        ),
+        media_observation_repository=(
+            get_media_observation_current_state_repository()
         ),
     )
 

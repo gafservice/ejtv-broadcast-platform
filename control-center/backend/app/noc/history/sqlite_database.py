@@ -16,7 +16,7 @@ import sqlite3
 from pathlib import Path
 
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 class SQLiteHistoryDatabase:
@@ -124,6 +124,11 @@ class SQLiteHistoryDatabase:
                     6,
                 )
                 current_version = 6
+
+            if current_version < 7:
+                self._migrate_v7(connection)
+                self._set_version(connection, 7)
+                current_version = 7
 
             if current_version != SCHEMA_VERSION:
                 raise RuntimeError(
@@ -402,5 +407,31 @@ class SQLiteHistoryDatabase:
             """
             ALTER TABLE signal_health_current_state
             ADD COLUMN health_since TEXT
+            """
+        )
+
+
+    @staticmethod
+    def _migrate_v7(
+        connection: sqlite3.Connection,
+    ) -> None:
+        """Add durable current state for media observations."""
+
+        connection.executescript(
+            """
+            CREATE TABLE media_observation_current_state (
+                profile_id TEXT NOT NULL,
+                service_id TEXT NOT NULL,
+                path_name TEXT NOT NULL,
+
+                observed_at TEXT NOT NULL,
+                observation_json TEXT NOT NULL,
+
+                PRIMARY KEY (
+                    profile_id,
+                    service_id,
+                    path_name
+                )
+            );
             """
         )

@@ -125,6 +125,100 @@ class HistoryQueryService:
             instance_id=instance_id,
         ).events
 
+    def recent_events_page(
+        self,
+        *,
+        now=None,
+        offset: int = 0,
+        page_size: int = 5,
+        node_id=None,
+        instance_id=None,
+    ):
+        """Return a bounded recent-event page with its total count."""
+
+        end = self._utc_timestamp(
+            now
+            if now is not None
+            else datetime.now(timezone.utc)
+        )
+
+        start = end - timedelta(hours=24)
+
+        repository = self._event_repository
+
+        paginated_query = getattr(
+            repository,
+            "list_recent_page",
+            None,
+        )
+
+        if callable(paginated_query):
+            return paginated_query(
+                start,
+                end,
+                offset=offset,
+                page_size=page_size,
+                node_id=node_id,
+                instance_id=instance_id,
+            )
+
+        if (
+            isinstance(offset, bool)
+            or not isinstance(offset, int)
+        ):
+            raise TypeError("offset must be an integer")
+
+        if offset < 0:
+            raise ValueError("offset must not be negative")
+
+        if (
+            isinstance(page_size, bool)
+            or not isinstance(page_size, int)
+        ):
+            raise TypeError("page_size must be an integer")
+
+        if page_size <= 0:
+            raise ValueError("page_size must be positive")
+
+        from app.noc.history.sqlite_event_repository import (
+            RecentEventHistoryPage,
+        )
+
+        records = repository.list_between(
+            start,
+            end,
+            node_id=node_id,
+            instance_id=instance_id,
+        )
+
+        ordered = tuple(
+            sorted(
+                records,
+                key=lambda record: record.timestamp,
+                reverse=True,
+            )
+        )
+
+        total_items = len(ordered)
+
+        normalized_offset = (
+            min(
+                offset,
+                max(total_items - page_size, 0),
+            )
+            if total_items
+            else 0
+        )
+
+        return RecentEventHistoryPage(
+            events=ordered[
+                normalized_offset:
+                normalized_offset + page_size
+            ],
+            total_items=total_items,
+        )
+
+
     def active_alarms(
         self,
         *,

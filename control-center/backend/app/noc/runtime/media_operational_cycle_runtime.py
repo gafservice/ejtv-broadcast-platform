@@ -10,15 +10,22 @@ The coordinator does not observe media, evaluate expectations, stabilize
 health, detect transitions, persist events, own alarms, or implement retry
 policy.
 
-Processing is intentionally fail-fast: if one profile raises, the exception
-is propagated and later profiles in that cycle are not processed.
+Media Observation repository save failures are logged and isolated so that
+Media Health processing can continue. Other processing failures remain
+fail-fast: exceptions propagate and later profiles are not processed.
 """
 
 from __future__ import annotations
 
+import logging
+
 from app.noc.current_state.media_health_current_state import (
     MediaHealthCurrentState,
     MediaHealthCurrentStateRepository,
+)
+from app.noc.current_state.media_observation_current_state import (
+    MediaObservationCurrentState,
+    MediaObservationCurrentStateRepository,
 )
 from app.noc.domain.node_id import NodeId
 from app.noc.domain.node_instance import NodeInstanceId
@@ -30,6 +37,9 @@ from app.noc.runtime.media_operational_runtime import (
 )
 
 
+logger = logging.getLogger(__name__)
+
+
 class MediaOperationalCycleRuntime:
     """Coordinate operational processing for one Media observation cycle."""
 
@@ -38,6 +48,7 @@ class MediaOperationalCycleRuntime:
         *,
         operational_runtime: MediaOperationalRuntime,
         current_state_repository: MediaHealthCurrentStateRepository,
+        media_observation_repository: MediaObservationCurrentStateRepository | None = None,
     ) -> None:
         if not isinstance(
             operational_runtime,
@@ -59,6 +70,7 @@ class MediaOperationalCycleRuntime:
 
         self._operational_runtime = operational_runtime
         self._current_state_repository = current_state_repository
+        self._media_observation_repository = media_observation_repository
 
     @property
     def operational_runtime(
@@ -99,6 +111,27 @@ class MediaOperationalCycleRuntime:
 
         for profile_result in observation_result.profiles:
             health = profile_result.stabilized_health
+
+            if self._media_observation_repository is not None:
+                state = MediaObservationCurrentState(
+                    profile_id=health.profile_id,
+                    service_id=health.service_id,
+                    path_name=health.path_name,
+                    observed_at=observation_result.observed_at,
+                    observation=profile_result.observation,
+                )
+                try:
+                    self._media_observation_repository.save(
+                        state=state
+                    )
+                except Exception:
+                    logger.exception(
+                        "Media Observation persistence failed "
+                        "for profile=%s service=%s path=%s",
+                        health.profile_id,
+                        health.service_id,
+                        health.path_name,
+                    )
 
             self._current_state_repository.save(
                 state=MediaHealthCurrentState(

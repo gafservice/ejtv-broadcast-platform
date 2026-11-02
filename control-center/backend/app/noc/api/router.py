@@ -14,6 +14,10 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
+from app.noc.api.media_observations import (
+    router as media_observations_router,
+)
+
 from app.api.dependencies import (
     get_history_csv_export_service,
     get_history_pdf_export_service,
@@ -519,3 +523,6 @@ def get_node_instance_history_24h(
         ),
         request_id=request.state.request_id,
     )
+
+
+router.include_router(media_observations_router)

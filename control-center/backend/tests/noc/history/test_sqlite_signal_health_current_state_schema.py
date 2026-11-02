@@ -83,7 +83,7 @@ def _schema_version(database_path) -> int:
 
 
 def test_current_schema_version_is_six() -> None:
-    assert SCHEMA_VERSION == 6
+    assert SCHEMA_VERSION == 7
 
 
 def test_new_database_contains_signal_health_current_state(
@@ -94,7 +94,7 @@ def test_new_database_contains_signal_health_current_state(
     database = SQLiteHistoryDatabase(database_path)
     database.initialize()
 
-    assert _schema_version(database_path) == 6
+    assert _schema_version(database_path) == 7
     assert (
         "signal_health_current_state"
         in _table_names(database_path)
@@ -191,7 +191,7 @@ def test_version_four_database_migrates_to_current_without_data_loss(
     migrated = SQLiteHistoryDatabase(database_path)
     migrated.initialize()
 
-    assert _schema_version(database_path) == 6
+    assert _schema_version(database_path) == 7
 
     tables = _table_names(database_path)
 
@@ -246,7 +246,7 @@ def test_reinitializing_current_database_is_idempotent(
     database.initialize()
     database.initialize()
 
-    assert _schema_version(database_path) == 6
+    assert _schema_version(database_path) == 7
     assert (
         "media_health_current_state"
         in _table_names(database_path)
@@ -259,7 +259,7 @@ def test_reinitializing_current_database_is_idempotent(
 # ENG-013C 235E.23 — Health Since schema v6 contract.
 
 def test_schema_version_is_six() -> None:
-    assert SCHEMA_VERSION == 6
+    assert SCHEMA_VERSION == 7
 
 
 def test_new_database_contains_nullable_health_since(
@@ -270,7 +270,7 @@ def test_new_database_contains_nullable_health_since(
     database = SQLiteHistoryDatabase(database_path)
     database.initialize()
 
-    assert _schema_version(database_path) == 6
+    assert _schema_version(database_path) == 7
 
     connection = sqlite3.connect(database_path)
 
@@ -342,7 +342,7 @@ def test_version_five_database_migrates_to_six_without_fabricating_since(
     migrated = SQLiteHistoryDatabase(database_path)
     migrated.initialize()
 
-    assert _schema_version(database_path) == 6
+    assert _schema_version(database_path) == 7
 
     connection = sqlite3.connect(database_path)
 
@@ -389,7 +389,7 @@ def test_reinitializing_version_six_database_is_idempotent(
     database.initialize()
     database.initialize()
 
-    assert _schema_version(database_path) == 6
+    assert _schema_version(database_path) == 7
 
     connection = sqlite3.connect(database_path)
 

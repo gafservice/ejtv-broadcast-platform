@@ -4,6 +4,7 @@ ENG-013B — Operational History
 """
 
 from __future__ import annotations
+from dataclasses import dataclass
 
 import json
 import sqlite3
@@ -21,6 +22,13 @@ from app.noc.history.event_history_record import (
 from app.noc.history.sqlite_database import (
     SQLiteHistoryDatabase,
 )
+
+
+
+@dataclass(frozen=True, slots=True)
+class RecentEventHistoryPage:
+    events: tuple[EventHistoryRecord, ...]
+    total_items: int
 
 
 class SQLiteEventHistoryRepository:
@@ -193,6 +201,91 @@ class SQLiteEventHistoryRepository:
             self._decode_row(row)
             for row in rows
         )
+
+    def list_recent_page(
+        self,
+        start,
+        end,
+        *,
+        offset: int,
+        page_size: int,
+        node_id=None,
+        instance_id=None,
+    ):
+        """Return a bounded recent-event page and its full count."""
+        self._validate_window(start, end)
+
+        if isinstance(offset, bool) or not isinstance(offset, int):
+            raise TypeError("offset must be an integer")
+        if offset < 0:
+            raise ValueError("offset must not be negative")
+
+        if isinstance(page_size, bool) or not isinstance(
+            page_size, int
+        ):
+            raise TypeError("page_size must be an integer")
+        if page_size <= 0:
+            raise ValueError("page_size must be positive")
+
+        if node_id is not None and not isinstance(node_id, NodeId):
+            raise TypeError("node_id must be a NodeId or None")
+        if (
+            instance_id is not None
+            and not isinstance(instance_id, NodeInstanceId)
+        ):
+            raise TypeError(
+                "instance_id must be a NodeInstanceId or None"
+            )
+
+        clauses = [
+            "event_timestamp >= ?",
+            "event_timestamp < ?",
+        ]
+        parameters = [
+            self._encode_datetime(start),
+            self._encode_datetime(end),
+        ]
+
+        if node_id is not None:
+            clauses.append("node_id = ?")
+            parameters.append(node_id.id)
+
+        if instance_id is not None:
+            clauses.append("instance_id = ?")
+            parameters.append(instance_id.value)
+
+        where_clause = " AND ".join(clauses)
+
+        with self._database.connect() as connection:
+            total_items = connection.execute(
+                f"SELECT COUNT(*) FROM events "
+                f"WHERE {where_clause}",
+                tuple(parameters),
+            ).fetchone()[0]
+
+            normalized_offset = (
+                min(offset, max(total_items - page_size, 0))
+                if total_items
+                else 0
+            )
+
+            rows = connection.execute(
+                f"""
+                SELECT *
+                FROM events
+                WHERE {where_clause}
+                ORDER BY event_timestamp DESC, event_id ASC
+                LIMIT ? OFFSET ?
+                """,
+                tuple(parameters)
+                + (page_size, normalized_offset),
+            ).fetchall()
+
+        return RecentEventHistoryPage(
+            events=tuple(self._decode_row(row) for row in rows),
+            total_items=total_items,
+        )
+
 
     @staticmethod
     def _decode_row(row) -> EventHistoryRecord:

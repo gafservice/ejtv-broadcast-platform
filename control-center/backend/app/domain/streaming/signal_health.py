@@ -39,6 +39,7 @@ class SignalHealth:
     transport_status: HealthStatus
     status: HealthStatus
     reason: str | None = None
+    transport_reason: str | None = None
 
     def __post_init__(self) -> None:
         profile_id = self.profile_id.strip()
@@ -87,6 +88,19 @@ class SignalHealth:
         object.__setattr__(self, "service_id", service_id)
         object.__setattr__(self, "path_name", path_name)
         object.__setattr__(self, "reason", reason)
+
+        transport_reason = self.transport_reason
+
+        if transport_reason is not None:
+            if not isinstance(transport_reason, str):
+                raise TypeError(
+                    "transport_reason must be a string or None"
+                )
+            transport_reason = transport_reason.strip() or None
+
+        object.__setattr__(
+            self, "transport_reason", transport_reason
+        )
 
 
 class SignalHealthEvaluator:
@@ -182,6 +196,7 @@ class SignalHealthEvaluator:
             transport_status=transport_health.status,
             status=status,
             reason=reason,
+            transport_reason=transport_health.reason,
         )
 
     @staticmethod

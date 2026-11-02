@@ -24,6 +24,7 @@ class IncomingRowData:
     alarm_count: int = 0
     alarm_severity: str | None = None
     transport_health_status: HealthStatus | None = None
+    transport_health_reason: str | None = None
     transport_source_type: str | None = None
     transport_ready: bool | None = None
     transport_available: bool | None = None

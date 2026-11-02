@@ -28,6 +28,9 @@ class SignalHealthCodec:
         if health.reason is not None:
             payload["reason"] = health.reason
 
+        if health.transport_reason is not None:
+            payload["transport_reason"] = health.transport_reason
+
         return json.dumps(payload)
 
     def decode(self, payload: str) -> SignalHealth:
@@ -47,4 +50,5 @@ class SignalHealthCodec:
             transport_status=HealthStatus(raw["transport_status"]),
             status=HealthStatus(raw["status"]),
             reason=raw.get("reason"),
+            transport_reason=raw.get("transport_reason"),
         )

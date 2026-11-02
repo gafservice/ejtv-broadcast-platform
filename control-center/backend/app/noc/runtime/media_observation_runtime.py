@@ -174,18 +174,28 @@ class MediaObservationRuntime:
             if profile.path_name is None:
                 continue
 
-            source = self._source_resolver.resolve(
-                path_name=profile.path_name,
-            )
+            try:
+                source = self._source_resolver.resolve(
+                    path_name=profile.path_name,
+                )
 
-            observation = self._observer.observe(
-                node_id=node_id,
-                instance_id=instance_id,
-                service_id=profile.service_id,
-                source=source,
-                observed_at=observed_at,
-                path_name=profile.path_name,
-            )
+                observation = self._observer.observe(
+                    node_id=node_id,
+                    instance_id=instance_id,
+                    service_id=profile.service_id,
+                    source=source,
+                    observed_at=observed_at,
+                    path_name=profile.path_name,
+                )
+            except Exception:
+                logger.exception(
+                    "Media observation failed for profile=%s "
+                    "service=%s path=%s; continuing cycle",
+                    profile.profile_id,
+                    profile.service_id,
+                    profile.path_name,
+                )
+                continue
 
             evaluation = self._media_evaluator.evaluate(
                 profile=profile,

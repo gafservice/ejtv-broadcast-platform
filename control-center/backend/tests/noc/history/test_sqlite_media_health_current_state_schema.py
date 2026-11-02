@@ -82,7 +82,7 @@ def _schema_version(database_path) -> int:
 
 
 def test_current_schema_version_is_six() -> None:
-    assert SCHEMA_VERSION == 6
+    assert SCHEMA_VERSION == 7
 
 
 def test_new_database_contains_media_health_current_state(
@@ -93,7 +93,7 @@ def test_new_database_contains_media_health_current_state(
     database = SQLiteHistoryDatabase(database_path)
     database.initialize()
 
-    assert _schema_version(database_path) == 6
+    assert _schema_version(database_path) == 7
 
     assert (
         "media_health_current_state"
@@ -245,7 +245,7 @@ def test_reinitializing_current_database_is_idempotent(
     database.initialize()
     database.initialize()
 
-    assert _schema_version(database_path) == 6
+    assert _schema_version(database_path) == 7
 
     assert (
         "media_health_current_state"

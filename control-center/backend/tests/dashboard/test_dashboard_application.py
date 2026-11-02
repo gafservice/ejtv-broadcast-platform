@@ -180,6 +180,7 @@ def test_run_once_builds_and_renders_dashboard() -> None:
         expected_incoming_origins=None,
         incoming_transport_bitrate_statistics=None,
         transport_quality_observations=(),
+        media_observation_current_states=(),
         incoming_path_stability={},
     )
 
@@ -747,6 +748,7 @@ def test_run_once_builds_streaming_health_when_configured() -> None:
         expected_incoming_origins=None,
         incoming_transport_bitrate_statistics=None,
         transport_quality_observations=(),
+        media_observation_current_states=(),
         incoming_path_stability={},
     )
 
@@ -921,15 +923,16 @@ def test_application_transports_node_health_from_noc_runtime() -> None:
     )
 
     history_query_service = Mock()
-    history_query_service.recent_events.return_value = (
-        event_history_records
+    history_query_service.recent_events_page.return_value = Mock(
+        events=event_history_records,
+        total_items=20,
     )
     history_query_service.active_alarms.return_value = (
         alarm_records
     )
 
     recent_events_panel = Mock()
-    dashboard_service.build_recent_events_panel.return_value = (
+    dashboard_service.build_recent_events_page_panel.return_value = (
         recent_events_panel
     )
 
@@ -1016,17 +1019,17 @@ def test_application_transports_node_health_from_noc_runtime() -> None:
 
     event_service.list_all.assert_not_called()
 
-    history_query_service.recent_events.assert_called_once_with(
+    history_query_service.recent_events_page.assert_called_with(
         node_id=node_id,
         instance_id=instance_id,
+        offset=12,
+        page_size=5,
     )
+    history_query_service.recent_events.assert_not_called()
 
-    dashboard_service.build_recent_events_panel.assert_called_once_with(
+    dashboard_service.build_recent_events_page_panel.assert_called_with(
         events=event_records,
-        viewport=PanelViewport(
-            offset=12,
-            page_size=5,
-        ),
+        total_items=20,
     )
 
     alarm_service.active.assert_not_called()
@@ -1129,19 +1132,28 @@ def test_application_transports_node_health_from_noc_runtime() -> None:
 
     recent_event_calls = (
         dashboard_service
-        .build_recent_events_panel
+        .build_recent_events_page_panel
         .call_args_list
     )
 
     assert len(recent_event_calls) == 2
-    assert recent_event_calls[0].kwargs["viewport"] == PanelViewport(
-        offset=12,
-        page_size=5,
+    for call in recent_event_calls:
+        assert call.kwargs["events"] == event_records
+        assert call.kwargs["total_items"] == 20
+
+    history_page_calls = (
+        history_query_service
+        .recent_events_page
+        .call_args_list
     )
-    assert recent_event_calls[1].kwargs["viewport"] == PanelViewport(
-        offset=12,
-        page_size=5,
-    )
+
+    assert len(history_page_calls) == 2
+
+    for call in history_page_calls:
+        assert call.kwargs["offset"] == 12
+        assert call.kwargs["page_size"] == 5
+        assert call.kwargs["node_id"] == node_id
+        assert call.kwargs["instance_id"] == instance_id
 
     active_alarm_calls = (
         dashboard_service
@@ -1262,15 +1274,16 @@ def test_application_reads_durable_history_without_noc_runtime() -> None:
     )
 
     history_query_service = Mock()
-    history_query_service.recent_events.return_value = (
-        event_history_records
+    history_query_service.recent_events_page.return_value = Mock(
+        events=event_history_records,
+        total_items=2,
     )
     history_query_service.active_alarms.return_value = alarm_records
 
     recent_events_panel = Mock()
     active_alarms_panel = Mock()
 
-    dashboard_service.build_recent_events_panel.return_value = (
+    dashboard_service.build_recent_events_page_panel.return_value = (
         recent_events_panel
     )
     dashboard_service.build_active_alarms_panel.return_value = (
@@ -1321,22 +1334,22 @@ def test_application_reads_durable_history_without_noc_runtime() -> None:
 
     assert result is dashboard_data
 
-    history_query_service.recent_events.assert_called_once_with(
+    history_query_service.recent_events_page.assert_called_once_with(
         node_id=node_id,
         instance_id=instance_id,
+        offset=0,
+        page_size=5,
     )
+    history_query_service.recent_events.assert_not_called()
 
     history_query_service.active_alarms.assert_called_once_with(
         node_id=node_id,
         instance_id=instance_id,
     )
 
-    dashboard_service.build_recent_events_panel.assert_called_once_with(
+    dashboard_service.build_recent_events_page_panel.assert_called_once_with(
         events=event_records,
-        viewport=PanelViewport(
-            offset=0,
-            page_size=5,
-        ),
+        total_items=2,
     )
 
     dashboard_service.build_active_alarms_panel.assert_called_once_with(
@@ -4715,10 +4728,13 @@ def test_application_transports_canonical_alarm_records_to_snapshot() -> None:
     instance_id = NodeInstanceId('test-instance')
 
     history_query_service = Mock()
-    history_query_service.recent_events.return_value = ()
+    history_query_service.recent_events_page.return_value = Mock(
+        events=(),
+        total_items=0,
+    )
     history_query_service.active_alarms.return_value = records
 
-    dashboard_service.build_recent_events_panel.return_value = None
+    dashboard_service.build_recent_events_page_panel.return_value = None
     dashboard_service.build_active_alarms_panel.return_value = None
 
     application = DashboardApplication(

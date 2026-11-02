@@ -70,6 +70,140 @@ class JsonlEvidenceWriter(EvidenceWriter):
             identity=record.event_id,
         )
 
+    def append_events_batch(self, records) -> None:
+        """Append event evidence in daily idempotent batches."""
+        entries = (
+            (
+                record.recorded_at,
+                "events.jsonl",
+                record.event_id,
+                serialize_event_evidence(record),
+                "event_id",
+            )
+            for record in records
+        )
+        self._append_batch_idempotent(entries)
+
+    def append_alarm_transitions_batch(
+        self,
+        transitions,
+    ) -> None:
+        """Append alarm evidence in daily idempotent batches."""
+        entries = (
+            (
+                transition.timestamp,
+                "alarm_transitions.jsonl",
+                transition.transition_id,
+                serialize_alarm_transition_evidence(
+                    transition
+                ),
+                "transition_id",
+            )
+            for transition in transitions
+        )
+        self._append_batch_idempotent(entries)
+
+    def _append_batch_idempotent(self, entries) -> None:
+        """Append canonical evidence with daily process safety."""
+        from collections import defaultdict
+
+        grouped = defaultdict(list)
+
+        for timestamp, filename, identity, encoded, field in entries:
+            path = self._daily_path(
+                timestamp=timestamp,
+                filename=filename,
+            )
+            grouped[
+                (timestamp.date(), path)
+            ].append((identity, encoded, field))
+
+        with self._lock:
+            for (day, path), records in sorted(
+                grouped.items(),
+                key=lambda item: (item[0][0], str(item[0][1])),
+            ):
+                with self._daily_lock.exclusive(day) as directory:
+                    manifest_path = (
+                        directory / self.MANIFEST_FILENAME
+                    )
+
+                    if manifest_path.exists():
+                        raise EvidenceDaySealedError(
+                            "evidence day is sealed: "
+                            f"{directory}"
+                        )
+
+                    field = records[0][2]
+                    existing = {}
+
+                    if path.exists():
+                        with path.open(
+                            "r",
+                            encoding="utf-8",
+                        ) as handle:
+                            for raw_line in handle:
+                                line = raw_line.rstrip("\r\n")
+
+                                if not line:
+                                    continue
+
+                                try:
+                                    payload = json.loads(line)
+                                except json.JSONDecodeError as exc:
+                                    raise EvidenceConflictError(
+                                        "invalid JSONL evidence "
+                                        f"in {path}"
+                                    ) from exc
+
+                                identity = payload.get(field)
+
+                                if identity in existing:
+                                    if existing[identity] != line:
+                                        raise EvidenceConflictError(
+                                            "conflicting existing "
+                                            f"evidence: {identity!r}"
+                                        )
+                                else:
+                                    existing[identity] = line
+
+                    pending = []
+
+                    for identity, encoded, record_field in records:
+                        if record_field != field:
+                            raise EvidenceConflictError(
+                                "mixed evidence identity fields"
+                            )
+
+                        previous = existing.get(identity)
+
+                        if previous is not None:
+                            if previous != encoded:
+                                raise EvidenceConflictError(
+                                    "evidence identity "
+                                    f"{identity!r} already "
+                                    "exists with conflicting payload"
+                                )
+                            continue
+
+                        existing[identity] = encoded
+                        pending.append(encoded)
+
+                    if not pending:
+                        continue
+
+                    with path.open(
+                        "a",
+                        encoding="utf-8",
+                        newline="\n",
+                    ) as handle:
+                        for encoded in pending:
+                            handle.write(encoded)
+                            handle.write("\n")
+                            handle.flush()
+                            os.fsync(handle.fileno())
+
+
     def append_alarm_transition(
         self,
         transition: AlarmTransition,

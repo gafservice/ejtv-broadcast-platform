@@ -263,6 +263,23 @@ class IncomingTransportCardsRenderer:
         return " ".join(parts)
 
     @staticmethod
+    def _format_transport_health_duration(
+        *,
+        health_since,
+        reference_at,
+    ) -> str:
+        """Duration of the current canonical transport-health state."""
+
+        return (
+            IncomingTransportCardsRenderer
+            ._format_path_availability_duration(
+                available=True,
+                available_since=health_since,
+                reference_at=reference_at,
+            )
+        )
+
+    @staticmethod
     def _format_observed_at(value) -> str:
         if value is None:
             return "N/A"
@@ -536,10 +553,21 @@ class IncomingTransportCardsRenderer:
             "TRANSPORT HEALTH",
             (
                 ("Status", transport_health),
-                ("Reason", "N/A"),
+                (
+                    "Reason",
+                    getattr(selected, "transport_health_reason", None)
+                    if getattr(selected, "transport_health_reason", None) is not None
+                    else "N/A",
+                ),
                 ("Evidence Age", self._format_evidence_age(selected.transport_observed_at, data.reference_at)),
                 ("Last Evaluation", self._format_observed_at(selected.transport_observed_at)),
-                ("Duration", "N/A"),
+                (
+                    "Duration",
+                    self._format_transport_health_duration(
+                        health_since=getattr(selected, "transport_health_since", None),
+                        reference_at=data.reference_at,
+                    ),
+                ),
             ),
         )
 
