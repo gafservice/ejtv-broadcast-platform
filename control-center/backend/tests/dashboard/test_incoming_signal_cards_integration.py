@@ -92,6 +92,7 @@ def render_detail(
     data = Mock()
     data.incoming = incoming
     data.media_observation_current_states = ()
+    data.dynamic_media_current_states = ()
 
     layout = renderer.render(
         data,

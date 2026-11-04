@@ -181,6 +181,7 @@ def test_run_once_builds_and_renders_dashboard() -> None:
         incoming_transport_bitrate_statistics=None,
         transport_quality_observations=(),
         media_observation_current_states=(),
+        dynamic_media_current_states=(),
         incoming_path_stability={},
     )
 
@@ -749,6 +750,7 @@ def test_run_once_builds_streaming_health_when_configured() -> None:
         incoming_transport_bitrate_statistics=None,
         transport_quality_observations=(),
         media_observation_current_states=(),
+        dynamic_media_current_states=(),
         incoming_path_stability={},
     )
 
