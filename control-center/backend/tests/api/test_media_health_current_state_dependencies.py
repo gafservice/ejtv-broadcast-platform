@@ -113,6 +113,7 @@ def test_media_operational_cycle_runtime_receives_shared_current_state_repositor
             operational_runtime,
             current_state_repository,
             media_observation_repository,
+            dynamic_media_repository=None,
         ):
             captured["operational_runtime"] = (
                 operational_runtime

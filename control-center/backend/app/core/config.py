@@ -82,6 +82,16 @@ class Settings(BaseSettings):
     )
 
     # ------------------------------------------------------------------
+    # Dynamic Media Observation
+    # ------------------------------------------------------------------
+
+    dynamic_media_enabled: bool = False
+
+    dynamic_media_database_path: str = (
+        "data/dynamic-media-state.db"
+    )
+
+    # ------------------------------------------------------------------
     # Stream Health
     # ------------------------------------------------------------------
 

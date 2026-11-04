@@ -1,5 +1,7 @@
 """Pruebas del punto de entrada del monitor NOC."""
 
+import pytest
+
 from contextlib import ExitStack
 from unittest.mock import ANY, Mock, call, patch
 
@@ -12,6 +14,7 @@ def test_build_dashboard_application_composes_shared_read_dependencies() -> None
 
     settings = Mock()
     settings.node_network_policy_path = "/tmp/ejtv-01.yaml"
+    settings.dynamic_media_enabled = False
     settings.mediamtx_api_url = "http://127.0.0.1:9997"
     settings.mediamtx_api_timeout_seconds = 3.0
     settings.mediamtx_metrics_url = "http://127.0.0.1:9998"
@@ -689,6 +692,7 @@ def test_build_dashboard_application_composes_shared_read_dependencies() -> None
             media_observation_current_state_repository=(
                 media_observation_repository_class.return_value
             ),
+        dynamic_media_current_state_repository=None,
     )
 
 
@@ -1421,11 +1425,14 @@ def test_build_dashboard_application_uses_canonical_operational_projector(
     assert application._operational_projector is projector
 
 
+@pytest.mark.parametrize("dynamic_enabled", [False, True])
 def test_build_dashboard_application_wires_signal_health_current_state_reader(
     monkeypatch,
+    dynamic_enabled,
 ) -> None:
     """Dashboard reader uses canonical profiles and shared Signal state storage."""
 
+    from pathlib import Path
     from contextlib import ExitStack
     from types import SimpleNamespace
     from unittest.mock import Mock, patch
@@ -1450,10 +1457,13 @@ def test_build_dashboard_application_wires_signal_health_current_state_reader(
     settings.stream_health_srt_degradation_seconds = 10.0
     settings.stream_health_srt_recovery_seconds = 5.0
     settings.node_network_policy_path = "/tmp/ejtv-01.yaml"
+    settings.dynamic_media_enabled = dynamic_enabled
+    settings.dynamic_media_database_path = "/tmp/ebp-dynamic-test.db"
 
     history_database = Mock(name="history_database")
     signal_repository = Mock(name="signal_repository")
     application = Mock(name="dashboard_application")
+    dynamic_repository = Mock(name="dynamic_repository")
 
     loader_instance = Mock(name="media_profile_loader")
     loader_instance.load.return_value = media_profiles
@@ -1545,6 +1555,14 @@ def test_build_dashboard_application_wires_signal_health_current_state_reader(
             )
         )
 
+        dynamic_repository_class = stack.enter_context(
+            patch(
+                "app.dashboard.live_monitor."
+                "SQLiteDynamicMediaCurrentStateRepository",
+                return_value=dynamic_repository,
+            )
+        )
+
         application_class = stack.enter_context(
             patch(
                 "app.dashboard.live_monitor.DashboardApplication",
@@ -1576,6 +1594,21 @@ def test_build_dashboard_application_wires_signal_health_current_state_reader(
         result = live_monitor.build_dashboard_application()
 
     assert result is application
+
+    dynamic_argument = application_class.call_args.kwargs[
+        "dynamic_media_current_state_repository"
+    ]
+
+    if dynamic_enabled:
+        dynamic_repository_class.assert_called_once_with(
+            database_path=Path(
+                settings.dynamic_media_database_path
+            )
+        )
+        assert dynamic_argument is dynamic_repository
+    else:
+        dynamic_repository_class.assert_not_called()
+        assert dynamic_argument is None
 
     history_database_class.assert_called_once_with(
         settings.noc_history_database_path

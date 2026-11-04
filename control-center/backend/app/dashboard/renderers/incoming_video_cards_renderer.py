@@ -78,6 +78,43 @@ class IncomingVideoCardsRenderer:
             str(video.codec) if video.codec is not None else "N/A",
         )
         table.add_row(
+            "Codec profile",
+            str(video.profile) if video.profile is not None else "N/A",
+        )
+        table.add_row(
+            "Codec level",
+            str(video.level) if video.level is not None else "N/A",
+        )
+
+        resolution = "N/A"
+        if video.width is not None and video.height is not None:
+            resolution = f"{video.width} x {video.height}"
+
+        table.add_row("Resolution", resolution)
+
+        frame_rate = "N/A"
+        if (
+            video.frame_rate is not None
+            and video.frame_rate.denominator > 0
+        ):
+            fps = (
+                video.frame_rate.numerator
+                / video.frame_rate.denominator
+            )
+            frame_rate = f"{fps:.2f} fps"
+
+        table.add_row("Frame rate", frame_rate)
+
+        gop_average = "N/A"
+        if (
+            video.gop is not None
+            and video.gop.average_interval is not None
+        ):
+            gop_average = f"{video.gop.average_interval:.2f}"
+
+        table.add_row("GOP average", gop_average)
+
+        table.add_row(
             "Observed at",
             state.observed_at.isoformat(),
         )

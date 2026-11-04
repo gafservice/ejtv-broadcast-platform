@@ -289,6 +289,7 @@ class DashboardRenderer:
                 detail_panel = IncomingAudioCardsRenderer().render(
                     data.media_observation_current_states,
                     selected_path_name=selected_path_name,
+                    dynamic_states=data.dynamic_media_current_states,
                 )
             else:
                 detail_panel = Panel(

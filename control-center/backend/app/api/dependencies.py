@@ -1,5 +1,6 @@
 """Construcción de dependencias utilizadas por la API."""
 
+from pathlib import Path
 from functools import lru_cache
 
 from sqlalchemy import Engine
@@ -8,6 +9,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.adapters.linux.linux_system_adapter import LinuxSystemAdapter
 from app.adapters.media.ffprobe_media_observer import (
     FFprobeMediaObserver,
+)
+from app.adapters.media.ffprobe_dual_observation import (
+    FFprobeDualObservation,
 )
 from app.adapters.media.ffprobe_runner import FFprobeRunner
 from app.adapters.mediamtx.adapter import MediaMTXAdapter
@@ -109,6 +113,9 @@ from app.noc.runtime.session_alarm_runtime import (
 )
 from app.noc.runtime.session_observation_runtime import (
     SessionObservationRuntime,
+)
+from app.noc.current_state.sqlite_dynamic_media_current_state_repository import (
+    SQLiteDynamicMediaCurrentStateRepository,
 )
 from app.noc.runtime.media_operational_cycle_runtime import (
     MediaOperationalCycleRuntime,
@@ -963,6 +970,20 @@ def get_media_operational_runtime() -> MediaOperationalRuntime:
 
 
 @lru_cache
+def get_dynamic_media_current_state_repository(
+) -> SQLiteDynamicMediaCurrentStateRepository:
+    """Build isolated Dynamic Media current-state repository."""
+
+    settings = get_settings()
+
+    return SQLiteDynamicMediaCurrentStateRepository(
+        database_path=Path(
+            settings.dynamic_media_database_path
+        )
+    )
+
+
+@lru_cache
 def get_media_operational_cycle_runtime(
 ) -> MediaOperationalCycleRuntime:
     """Build the Media Health operational cycle coordinator."""
@@ -974,6 +995,11 @@ def get_media_operational_cycle_runtime(
         ),
         media_observation_repository=(
             get_media_observation_current_state_repository()
+        ),
+        dynamic_media_repository=(
+            get_dynamic_media_current_state_repository()
+            if get_settings().dynamic_media_enabled
+            else None
         ),
     )
 
@@ -996,6 +1022,12 @@ def get_media_observation_runtime() -> MediaObservationRuntime:
         probe=runner,
     )
 
+    dual_observer = (
+        FFprobeDualObservation(probe=runner)
+        if settings.dynamic_media_enabled
+        else None
+    )
+
     stabilizer = MediaHealthStabilizer(
         degradation_seconds=(
             settings.media_health_degradation_seconds
@@ -1015,6 +1047,7 @@ def get_media_observation_runtime() -> MediaObservationRuntime:
         operational_cycle_runtime=(
             get_media_operational_cycle_runtime()
         ),
+        dual_observer=dual_observer,
     )
 
 

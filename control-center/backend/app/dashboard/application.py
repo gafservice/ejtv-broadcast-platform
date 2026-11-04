@@ -81,6 +81,7 @@ from app.noc.current_state.signal_health_current_state import (
     SignalHealthCurrentStateRepository,
 )
 from app.noc.current_state.media_observation_current_state import MediaObservationCurrentStateRepository
+from app.noc.current_state.dynamic_media_current_state_repository import DynamicMediaCurrentStateRepository
 from app.noc.current_state.repository import (
     NodeHealthDiagnosticRepository,
 )
@@ -261,6 +262,7 @@ class DashboardApplication:
             SignalHealthCurrentStateRepository | None
         ) = None,
         media_observation_current_state_repository: MediaObservationCurrentStateRepository | None = None,
+        dynamic_media_current_state_repository: DynamicMediaCurrentStateRepository | None = None,
         incoming_transport_bitrate_window: IncomingTransportBitrateWindow | None = None,
     ) -> None:
         self._noc_capacity_initializer = noc_capacity_initializer
@@ -355,6 +357,9 @@ class DashboardApplication:
         )
         self._media_observation_current_state_repository = (
             media_observation_current_state_repository
+        )
+        self._dynamic_media_current_state_repository = (
+            dynamic_media_current_state_repository
         )
 
         self._incoming_transport_bitrate_window = (
@@ -974,6 +979,32 @@ class DashboardApplication:
 
             media_observation_current_states = tuple(states)
 
+
+        dynamic_media_current_states = ()
+
+        if self._dynamic_media_current_state_repository is not None:
+            dynamic_states = []
+
+            for profile in self._media_profiles:
+                if profile.path_name is None:
+                    continue
+
+                try:
+                    state = (
+                        self._dynamic_media_current_state_repository.latest(
+                            profile_id=profile.profile_id,
+                            service_id=profile.service_id,
+                            path_name=profile.path_name,
+                        )
+                    )
+                except Exception:
+                    continue
+
+                if state is not None:
+                    dynamic_states.append(state)
+
+            dynamic_media_current_states = tuple(dynamic_states)
+
         snapshot_kwargs = {
             "hostname": system_info.hostname,
             "mediamtx_online": api_online,
@@ -998,6 +1029,9 @@ class DashboardApplication:
             ),
             "media_observation_current_states": (
                 media_observation_current_states
+            ),
+            "dynamic_media_current_states": (
+                dynamic_media_current_states
             ),
             "alarm_records": alarm_records,
             "source_configurations": source_configurations,

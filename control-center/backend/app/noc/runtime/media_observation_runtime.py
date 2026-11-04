@@ -20,6 +20,14 @@ from __future__ import annotations
 import asyncio
 import logging
 
+from app.adapters.media.ffprobe_dual_observation import (
+    FFprobeDualObservation,
+)
+
+from app.domain.streaming.media_track_inventory import (
+    ObservedMediaInventory,
+)
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
@@ -76,6 +84,8 @@ class MediaObservationRuntimeProfileResult:
     evaluation: MediaEvaluation
     instantaneous_health: MediaHealth
     stabilized_health: MediaHealth
+    dynamic_inventory: ObservedMediaInventory | None = None
+    dynamic_observation_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,10 +124,12 @@ class MediaObservationRuntime:
         observer: MediaObserver,
         stabilizer: MediaHealthStabilizer,
         operational_cycle_runtime: MediaOperationalCycleProcessor,
+        dual_observer: FFprobeDualObservation | None = None,
     ) -> None:
         self._profiles = profiles
         self._source_resolver = source_resolver
         self._observer = observer
+        self._dual_observer = dual_observer
         self._stabilizer = stabilizer
         self._operational_cycle_runtime = operational_cycle_runtime
 
@@ -179,14 +191,30 @@ class MediaObservationRuntime:
                     path_name=profile.path_name,
                 )
 
-                observation = self._observer.observe(
-                    node_id=node_id,
-                    instance_id=instance_id,
-                    service_id=profile.service_id,
-                    source=source,
-                    observed_at=observed_at,
-                    path_name=profile.path_name,
-                )
+                dynamic_inventory = None
+                dynamic_observation_id = None
+
+                if self._dual_observer is not None:
+                    dual_result = self._dual_observer.observe(
+                        node_id=node_id,
+                        instance_id=instance_id,
+                        service_id=profile.service_id,
+                        source=source,
+                        observed_at=observed_at,
+                        path_name=profile.path_name,
+                    )
+                    observation = dual_result.observation
+                    dynamic_inventory = dual_result.inventory
+                    dynamic_observation_id = dual_result.observation_id
+                else:
+                    observation = self._observer.observe(
+                        node_id=node_id,
+                        instance_id=instance_id,
+                        service_id=profile.service_id,
+                        source=source,
+                        observed_at=observed_at,
+                        path_name=profile.path_name,
+                    )
             except Exception:
                 logger.exception(
                     "Media observation failed for profile=%s "
@@ -221,6 +249,8 @@ class MediaObservationRuntime:
                     evaluation=evaluation,
                     instantaneous_health=instantaneous_health,
                     stabilized_health=stabilized_health,
+                    dynamic_inventory=dynamic_inventory,
+                    dynamic_observation_id=dynamic_observation_id,
                 )
             )
 

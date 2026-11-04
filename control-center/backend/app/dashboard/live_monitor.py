@@ -83,6 +83,9 @@ from app.noc.current_state.sqlite_media_observation_current_state_repository imp
 from app.noc.current_state.sqlite_signal_health_current_state_repository import (
     SQLiteSignalHealthCurrentStateRepository,
 )
+from app.noc.current_state.sqlite_dynamic_media_current_state_repository import (
+    SQLiteDynamicMediaCurrentStateRepository,
+)
 from app.noc.history.sqlite_database import (
     SQLiteHistoryDatabase,
 )
@@ -361,6 +364,16 @@ def build_dashboard_application() -> DashboardApplication:
         instance_id=node_instance_id,
     )
 
+    dynamic_media_current_state_repository = (
+        SQLiteDynamicMediaCurrentStateRepository(
+            database_path=Path(
+                settings.dynamic_media_database_path
+            )
+        )
+        if settings.dynamic_media_enabled is True
+        else None
+    )
+
     return DashboardApplication(
         noc_capacity_initializer=noc_capacity_initializer,
         noc_snapshot_projection=noc_snapshot_projection,
@@ -405,6 +418,9 @@ def build_dashboard_application() -> DashboardApplication:
         ),
         media_observation_current_state_repository=(
             media_observation_current_state_repository
+        ),
+        dynamic_media_current_state_repository=(
+            dynamic_media_current_state_repository
         ),
     )
 

@@ -19,6 +19,9 @@ from __future__ import annotations
 
 import logging
 
+from app.noc.current_state.dynamic_media_current_state_repository import (
+    DynamicMediaCurrentStateRepository,
+)
 from app.noc.current_state.media_health_current_state import (
     MediaHealthCurrentState,
     MediaHealthCurrentStateRepository,
@@ -29,6 +32,9 @@ from app.noc.current_state.media_observation_current_state import (
 )
 from app.noc.domain.node_id import NodeId
 from app.noc.domain.node_instance import NodeInstanceId
+from app.noc.runtime.dynamic_media_state_builder import (
+    DynamicMediaStateBuilder,
+)
 from app.noc.runtime.media_observation_runtime import (
     MediaObservationRuntimeResult,
 )
@@ -49,6 +55,7 @@ class MediaOperationalCycleRuntime:
         operational_runtime: MediaOperationalRuntime,
         current_state_repository: MediaHealthCurrentStateRepository,
         media_observation_repository: MediaObservationCurrentStateRepository | None = None,
+        dynamic_media_repository: DynamicMediaCurrentStateRepository | None = None,
     ) -> None:
         if not isinstance(
             operational_runtime,
@@ -71,6 +78,20 @@ class MediaOperationalCycleRuntime:
         self._operational_runtime = operational_runtime
         self._current_state_repository = current_state_repository
         self._media_observation_repository = media_observation_repository
+        if (
+            dynamic_media_repository is not None
+            and not isinstance(
+                dynamic_media_repository,
+                DynamicMediaCurrentStateRepository,
+            )
+        ):
+            raise TypeError(
+                "dynamic_media_repository must implement "
+                "DynamicMediaCurrentStateRepository"
+            )
+
+        self._dynamic_media_repository = dynamic_media_repository
+        self._dynamic_media_state_builder = DynamicMediaStateBuilder()
 
     @property
     def operational_runtime(
@@ -111,6 +132,33 @@ class MediaOperationalCycleRuntime:
 
         for profile_result in observation_result.profiles:
             health = profile_result.stabilized_health
+
+            if (
+                self._dynamic_media_repository is not None
+                and profile_result.dynamic_inventory is not None
+            ):
+                try:
+                    dynamic_state = (
+                        self._dynamic_media_state_builder.build(
+                            profile_id=health.profile_id,
+                            service_id=health.service_id,
+                            path_name=health.path_name,
+                            observed_at=observation_result.observed_at,
+                            inventory=profile_result.dynamic_inventory,
+                        )
+                    )
+
+                    self._dynamic_media_repository.save(
+                        state=dynamic_state
+                    )
+                except Exception:
+                    logger.exception(
+                        "Dynamic Media persistence failed "
+                        "for profile=%s service=%s path=%s",
+                        health.profile_id,
+                        health.service_id,
+                        health.path_name,
+                    )
 
             if self._media_observation_repository is not None:
                 state = MediaObservationCurrentState(

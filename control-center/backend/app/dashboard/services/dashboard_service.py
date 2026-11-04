@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from app.dashboard.models.panel_viewport import PanelViewport
 from app.dashboard.models.incoming_panel import IncomingPanelData, IncomingRowData
 from app.noc.current_state.media_observation_current_state import MediaObservationCurrentState
+from app.noc.current_state.dynamic_media_current_state import DynamicMediaCurrentState
 from app.dashboard.services.incoming_transport_bitrate_window import (
     IncomingTransportBitrateStatistics,
 )
@@ -1426,6 +1427,7 @@ class DashboardService:
         incoming: IncomingPanelData | None = None,
         transport_quality_observations: tuple[TransportQualityObservation, ...] = (),
         media_observation_current_states: tuple[MediaObservationCurrentState, ...] = (),
+        dynamic_media_current_states: tuple[DynamicMediaCurrentState, ...] = (),
     ) -> DashboardData:
         """Agrupa todas las secciones del dashboard."""
 
@@ -1447,6 +1449,7 @@ class DashboardService:
             incoming=incoming,
             transport_quality_observations=transport_quality_observations,
             media_observation_current_states=media_observation_current_states,
+            dynamic_media_current_states=dynamic_media_current_states,
         )
 
     def build_dashboard_from_measurement(
@@ -1481,6 +1484,7 @@ class DashboardService:
         incoming_path_stability: dict[str, IncomingPathStability] | None = None,
         transport_quality_observations: tuple[TransportQualityObservation, ...] = (),
         media_observation_current_states: tuple[MediaObservationCurrentState, ...] = (),
+        dynamic_media_current_states: tuple[DynamicMediaCurrentState, ...] = (),
     ) -> DashboardData:
         """Construye el dashboard completo desde snapshot y medición."""
 
@@ -1610,6 +1614,7 @@ class DashboardService:
             incoming=incoming,
             transport_quality_observations=transport_quality_observations,
             media_observation_current_states=media_observation_current_states,
+            dynamic_media_current_states=dynamic_media_current_states,
             active_connections=active_connections,
             system=system,
             paths=paths,

@@ -37,6 +37,7 @@ from app.noc.domain.node_snapshot import NodeSnapshot
 from app.noc.domain.node_alarm import AlarmRecord
 from app.noc.current_state.signal_health_current_state import SignalHealthCurrentState
 from app.noc.current_state.media_observation_current_state import MediaObservationCurrentState
+from app.noc.current_state.dynamic_media_current_state import DynamicMediaCurrentState
 from app.domain.system import SystemResources
 from app.domain.streaming.transport_quality_observation import TransportQualityObservation
 
@@ -80,6 +81,7 @@ class DashboardSnapshotInput:
     incoming_transport_bitrate_statistics: dict[str, IncomingTransportBitrateStatistics] | None = None
     transport_quality_observations: tuple[TransportQualityObservation, ...] = ()
     media_observation_current_states: tuple[MediaObservationCurrentState, ...] = ()
+    dynamic_media_current_states: tuple[DynamicMediaCurrentState, ...] = ()
     incoming_path_stability: dict[str, IncomingPathStability] | None = None
 
 
@@ -180,6 +182,9 @@ class DashboardSnapshotService:
             ),
             media_observation_current_states=(
                 snapshot_input.media_observation_current_states
+            ),
+            dynamic_media_current_states=(
+                snapshot_input.dynamic_media_current_states
             ),
             incoming_path_stability=(
                 snapshot_input.incoming_path_stability
