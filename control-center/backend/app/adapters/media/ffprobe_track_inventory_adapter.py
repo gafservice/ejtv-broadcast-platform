@@ -25,6 +25,56 @@ from app.domain.streaming.media_track_inventory import (
 
 
 class FFprobeTrackInventoryAdapter:
+
+    @staticmethod
+    def _optional_string(value: object) -> str | None:
+        if value is None:
+            return None
+
+        text = str(value).strip()
+        return text or None
+
+    @staticmethod
+    def _optional_positive_int(value: object) -> int | None:
+        if value is None or isinstance(value, bool):
+            return None
+
+        try:
+            parsed = int(value)
+        except (TypeError, ValueError):
+            return None
+
+        return parsed if parsed > 0 else None
+
+    @staticmethod
+    def _frame_rate(value: object):
+        from app.domain.streaming.media_observation import (
+            FrameRateObservation,
+        )
+
+        if not isinstance(value, str):
+            return None
+
+        parts = value.strip().split("/")
+
+        if len(parts) != 2:
+            return None
+
+        try:
+            numerator = int(parts[0])
+            denominator = int(parts[1])
+        except ValueError:
+            return None
+
+        if numerator <= 0 or denominator <= 0:
+            return None
+
+        return FrameRateObservation(
+            numerator=numerator,
+            denominator=denominator,
+        )
+
+
     """Preserve individually identified FFprobe streams."""
 
     def convert(
@@ -103,6 +153,36 @@ class FFprobeTrackInventoryAdapter:
                     codec=codec,
                     availability=(
                         EvidenceAvailability.AVAILABLE
+                    ),
+                    profile=self._optional_string(
+                        stream.get('profile')
+                    ),
+                    level=self._optional_string(
+                        stream.get('level')
+                    ),
+                    width=self._optional_positive_int(
+                        stream.get('width')
+                    ),
+                    height=self._optional_positive_int(
+                        stream.get('height')
+                    ),
+                    frame_rate=self._frame_rate(
+                        stream.get('avg_frame_rate')
+                    ),
+                    sample_rate=self._optional_positive_int(
+                        stream.get('sample_rate')
+                    ),
+                    channels=self._optional_positive_int(
+                        stream.get('channels')
+                    ),
+                    channel_layout=self._optional_string(
+                        stream.get('channel_layout')
+                    ),
+                    bit_rate=self._optional_positive_int(
+                        stream.get('bit_rate')
+                    ),
+                    pixel_format=self._optional_string(
+                        stream.get('pix_fmt')
                     ),
                 )
             )

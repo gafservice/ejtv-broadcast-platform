@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from math import isfinite
 from dataclasses import dataclass
 
 from app.adapters.mediamtx.adapter import MediaMTXAdapter
@@ -24,7 +25,11 @@ from app.domain.sessions import SessionSnapshot
 from app.domain.streaming import MediaMTXSnapshot
 from app.domain.streaming.metrics import StreamingMeasurement
 from app.domain.streaming.signal_health import SignalHealth
+from app.domain.streaming.health import HealthStatus
 from app.domain.streaming.expected_media_profile import ExpectedMediaProfile
+from app.noc.current_state.dynamic_media_current_state_repository import (
+    DynamicMediaCurrentStateRepository,
+)
 from app.noc.current_state.media_health_current_state import (
     MediaHealthCurrentStateRepository,
 )
@@ -80,6 +85,11 @@ class SessionObservationRuntime:
         media_health_current_state_repository: (
             MediaHealthCurrentStateRepository | None
         ) = None,
+        dynamic_media_current_state_repository: (
+            DynamicMediaCurrentStateRepository | None
+        ) = None,
+        signal_media_mode: str = "legacy",
+        signal_media_max_age_seconds: float = 16.0,
         signal_health_operational_runtime: (
             SignalHealthOperationalRuntime | None
         ) = None,
@@ -123,8 +133,44 @@ class SessionObservationRuntime:
                 "SessionOperationalRuntime"
             )
 
+        if signal_media_mode not in ("legacy", "dynamic"):
+            raise ValueError("Unsupported signal_media_mode")
+
+        if (
+            isinstance(signal_media_max_age_seconds, bool)
+            or not isinstance(
+                signal_media_max_age_seconds, (int, float)
+            )
+        ):
+            raise TypeError(
+                "signal_media_max_age_seconds must be numeric"
+            )
+
+        if (
+            not isfinite(signal_media_max_age_seconds)
+            or signal_media_max_age_seconds <= 0
+        ):
+            raise ValueError(
+                "signal_media_max_age_seconds must be finite "
+                "and positive"
+            )
+
+        if (
+            signal_media_mode == "legacy"
+            and dynamic_media_current_state_repository is not None
+        ):
+            raise ValueError(
+                "legacy mode cannot use dynamic media repository"
+            )
+
+        selected_repository = (
+            media_health_current_state_repository
+            if signal_media_mode == "legacy"
+            else dynamic_media_current_state_repository
+        )
+
         signal_dependencies = (
-            media_health_current_state_repository,
+            selected_repository,
             signal_health_operational_runtime,
         )
 
@@ -177,6 +223,13 @@ class SessionObservationRuntime:
         self._operational_runtime = operational_runtime
 
         self._media_profiles = tuple(media_profiles)
+        self._signal_media_mode = signal_media_mode
+        self._signal_media_max_age_seconds = float(
+            signal_media_max_age_seconds
+        )
+        self._dynamic_media_current_state_repository = (
+            dynamic_media_current_state_repository
+        )
         self._media_health_current_state_repository = (
             media_health_current_state_repository
         )
@@ -231,6 +284,8 @@ class SessionObservationRuntime:
         if self._media_profiles:
             repository = (
                 self._media_health_current_state_repository
+                if self._signal_media_mode == "legacy"
+                else self._dynamic_media_current_state_repository
             )
             signal_runtime = (
                 self._signal_health_operational_runtime
@@ -257,14 +312,28 @@ class SessionObservationRuntime:
                 ):
                     media_current_state = None
 
-                current_signal_health = (
-                    signal_runtime.process_current_state(
-                        profile=profile,
-                        media_current_state=media_current_state,
-                        media_snapshot=media_snapshot,
-                        measurement=streaming_measurement,
+                if self._signal_media_mode == "dynamic":
+                    current_signal_health = (
+                        signal_runtime.process_operational_current_state(
+                            profile=profile,
+                            dynamic_media_current_state=media_current_state,
+                            quality_status=HealthStatus.UNKNOWN,
+                            media_snapshot=media_snapshot,
+                            measurement=streaming_measurement,
+                            max_age_seconds=(
+                                self._signal_media_max_age_seconds
+                            ),
+                        )
                     )
-                )
+                else:
+                    current_signal_health = (
+                        signal_runtime.process_current_state(
+                            profile=profile,
+                            media_current_state=media_current_state,
+                            media_snapshot=media_snapshot,
+                            measurement=streaming_measurement,
+                        )
+                    )
 
                 signal_current_state_repository = (
                     self._signal_health_current_state_repository

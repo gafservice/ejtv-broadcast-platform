@@ -415,6 +415,7 @@ def test_operational_cycle_sqlite_dashboard_audio_end_to_end(tmp_path) -> None:
         )
         profile_result.stabilized_health = health
         profile_result.dynamic_inventory = state.inventory
+        profile_result.dynamic_observation_id = None
 
         profile_results.append(profile_result)
 

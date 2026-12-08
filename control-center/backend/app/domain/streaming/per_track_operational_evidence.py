@@ -37,6 +37,7 @@ class PerTrackOperationalEvidence:
     dimension: str
     status: HealthStatus
     observed_at: datetime
+    observation_id: str | None = None
 
     def __post_init__(self) -> None:
 
@@ -82,6 +83,28 @@ class PerTrackOperationalEvidence:
         ):
             raise ValueError(
                 "observed_at must be timezone-aware"
+            )
+
+
+        if self.observation_id is not None:
+            if not isinstance(self.observation_id, str):
+                raise TypeError(
+                    "observation_id must be a string or None"
+                )
+
+            normalized_observation_id = (
+                self.observation_id.strip()
+            )
+
+            if not normalized_observation_id:
+                raise ValueError(
+                    "observation_id must not be blank"
+                )
+
+            object.__setattr__(
+                self,
+                "observation_id",
+                normalized_observation_id,
             )
 
 

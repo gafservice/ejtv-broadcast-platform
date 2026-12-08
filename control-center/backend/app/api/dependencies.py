@@ -921,6 +921,8 @@ def get_session_observation_runtime() -> SessionObservationRuntime:
         settings.node_network_policy_path,
     )
 
+    dynamic_enabled = settings.dynamic_media_enabled
+
     return SessionObservationRuntime(
         mediamtx_adapter=get_mediamtx_adapter(),
         session_adapter=get_mediamtx_session_adapter(),
@@ -929,6 +931,19 @@ def get_session_observation_runtime() -> SessionObservationRuntime:
         media_profiles=media_profiles,
         media_health_current_state_repository=(
             get_media_health_current_state_repository()
+            if not dynamic_enabled
+            else None
+        ),
+        dynamic_media_current_state_repository=(
+            get_dynamic_media_current_state_repository()
+            if dynamic_enabled
+            else None
+        ),
+        signal_media_mode=(
+            "dynamic" if dynamic_enabled else "legacy"
+        ),
+        signal_media_max_age_seconds=(
+            settings.media_health_freshness_max_age_seconds
         ),
         signal_health_operational_runtime=(
             get_signal_health_operational_runtime()

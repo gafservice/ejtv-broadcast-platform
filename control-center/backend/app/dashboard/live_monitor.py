@@ -320,7 +320,11 @@ def build_dashboard_application() -> DashboardApplication:
     # Dashboard
     #
     streaming_service = StreamingService()
-    dashboard_service = DashboardService()
+    dashboard_service = DashboardService(
+        signal_health_freshness_max_age_seconds=(
+            settings.signal_health_freshness_max_age_seconds
+        ),
+    )
     dashboard_snapshot_service = DashboardSnapshotService(
         dashboard_service
     )

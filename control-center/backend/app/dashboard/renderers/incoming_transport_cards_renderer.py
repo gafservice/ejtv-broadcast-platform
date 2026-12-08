@@ -513,6 +513,23 @@ class IncomingTransportCardsRenderer:
             (
                 ("Packet Loss", packet_loss_value),
                 ("Retransmissions", retransmissions_value),
+                (
+                    "Inbound Frame Errors",
+                    (
+                        str(
+                            getattr(
+                                selected,
+                                "transport_inbound_frames_in_error",
+                            )
+                        )
+                        if getattr(
+                            selected,
+                            "transport_inbound_frames_in_error",
+                            None,
+                        ) is not None
+                        else "N/A"
+                    ),
+                ),
                 ("Jitter", "N/A"),
                 ("TS Continuity", "N/A"),
             ),

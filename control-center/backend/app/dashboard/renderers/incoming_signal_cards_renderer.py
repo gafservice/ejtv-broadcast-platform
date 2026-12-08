@@ -73,6 +73,12 @@ class IncomingSignalCardsRenderer:
             else "N/A"
         )
 
+        media_health = (
+            selected.media_health_status.value
+            if selected.media_health_status is not None
+            else "N/A"
+        )
+
         bitrate = (
             f"{selected.bitrate_receive_mbps:.2f} Mbps"
             if selected.bitrate_receive_mbps is not None
@@ -123,6 +129,7 @@ class IncomingSignalCardsRenderer:
             "HEALTH",
             (
                 ("Status", health),
+                ("Media", media_health),
                 ("Reason", available(selected.health_reason)),
                 ("Since", health_since),
                 ("Duration", health_duration),

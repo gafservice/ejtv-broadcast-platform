@@ -35,6 +35,46 @@ class OperationalMediaHealthEvaluator:
     """Evaluate observed track availability without static profiles."""
 
     @staticmethod
+    def evaluate_operational_status(
+        *,
+        availability_status: HealthStatus,
+        quality_status: HealthStatus,
+    ) -> HealthStatus:
+        """Compose independent operational media conclusions.
+
+        Known negative evidence dominates. UNKNOWN prevents a
+        complete HEALTHY conclusion when evidence is insufficient.
+
+        This method does not evaluate expected media profiles,
+        observe signals, or certify audiovisual quality.
+        """
+
+        for name, status in (
+            ("availability_status", availability_status),
+            ("quality_status", quality_status),
+        ):
+            if not isinstance(status, HealthStatus):
+                raise TypeError(
+                    f"{name} must be a HealthStatus"
+                )
+
+        statuses = (
+            availability_status,
+            quality_status,
+        )
+
+        if HealthStatus.CRITICAL in statuses:
+            return HealthStatus.CRITICAL
+
+        if HealthStatus.DEGRADED in statuses:
+            return HealthStatus.DEGRADED
+
+        if HealthStatus.UNKNOWN in statuses:
+            return HealthStatus.UNKNOWN
+
+        return HealthStatus.HEALTHY
+
+    @staticmethod
     def evaluate_track_availability(
         *,
         availability: EvidenceAvailability,

@@ -46,6 +46,25 @@ class DualMediaObservationResult:
     inventory: ObservedMediaInventory
     observation_id: str = ""
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.observation_id, str):
+            raise TypeError(
+                "observation_id must be a string"
+            )
+
+        normalized = self.observation_id.strip()
+
+        if not normalized:
+            raise ValueError(
+                "observation_id must not be blank"
+            )
+
+        object.__setattr__(
+            self,
+            "observation_id",
+            normalized,
+        )
+
 
 class FFprobeDualObservation:
     """Normalize one probe payload into two compatible views."""

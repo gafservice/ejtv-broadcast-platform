@@ -145,6 +145,7 @@ class MediaOperationalCycleRuntime:
                             path_name=health.path_name,
                             observed_at=observation_result.observed_at,
                             inventory=profile_result.dynamic_inventory,
+                            observation_id=profile_result.dynamic_observation_id,
                         )
                     )
 

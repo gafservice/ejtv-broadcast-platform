@@ -522,3 +522,167 @@ def test_equal_timestamp_media_current_state_is_handed_to_signal_health() -> Non
         call.kwargs["measurement"]
         is measurement
     )
+
+
+def test_session_dynamic_mode_uses_dynamic_repository():
+    """Dynamic mode must not fall back to legacy Media Health."""
+
+    from app.noc.current_state.dynamic_media_current_state_repository import (
+        DynamicMediaCurrentStateRepository,
+    )
+
+    legacy_repository = Mock(
+        spec=MediaHealthCurrentStateRepository
+    )
+    legacy_repository.latest.return_value = None
+
+    dynamic_repository = Mock(
+        spec=DynamicMediaCurrentStateRepository
+    )
+    dynamic_repository.latest.return_value = None
+
+    signal_runtime = Mock(
+        spec=SignalHealthOperationalRuntime
+    )
+    signal_runtime.process_operational_current_state.return_value = (
+        _signal_health()
+    )
+
+    original, *_ = _build_runtime(
+        repository=legacy_repository,
+        signal_runtime=signal_runtime,
+    )
+
+    runtime = SessionObservationRuntime(
+        mediamtx_adapter=original._mediamtx_adapter,
+        session_adapter=original._session_adapter,
+        streaming_service=original._streaming_service,
+        operational_runtime=original._operational_runtime,
+        media_profiles=(_profile(),),
+        media_health_current_state_repository=legacy_repository,
+        dynamic_media_current_state_repository=dynamic_repository,
+        signal_health_operational_runtime=signal_runtime,
+        signal_media_mode="dynamic",
+    )
+
+    runtime.run_once(
+        node_id=NODE_ID,
+        instance_id=INSTANCE_ID,
+    )
+
+    dynamic_repository.latest.assert_called_once_with(
+        profile_id="impact-main",
+        service_id="impact",
+        path_name="impact",
+    )
+
+    legacy_repository.latest.assert_not_called()
+
+    signal_runtime.process_operational_current_state.assert_called_once()
+
+    kwargs = (
+        signal_runtime
+        .process_operational_current_state
+        .call_args.kwargs
+    )
+
+    assert kwargs["profile"] == _profile()
+    assert kwargs["dynamic_media_current_state"] is None
+    assert kwargs["quality_status"] is HealthStatus.UNKNOWN
+    assert kwargs["max_age_seconds"] == 16.0
+
+    signal_runtime.process_current_state.assert_not_called()
+
+import pytest
+
+
+def test_dynamic_session_uses_configured_freshness():
+    """Session must forward its configured freshness policy."""
+
+    from app.noc.current_state.dynamic_media_current_state_repository import (
+        DynamicMediaCurrentStateRepository,
+    )
+
+    dynamic_repository = Mock(
+        spec=DynamicMediaCurrentStateRepository
+    )
+    dynamic_repository.latest.return_value = None
+
+    legacy_repository = Mock(
+        spec=MediaHealthCurrentStateRepository
+    )
+
+    signal_runtime = Mock(
+        spec=SignalHealthOperationalRuntime
+    )
+    signal_runtime.process_operational_current_state.return_value = (
+        _signal_health()
+    )
+
+    original, *_ = _build_runtime(
+        repository=legacy_repository,
+        signal_runtime=signal_runtime,
+    )
+
+    runtime = SessionObservationRuntime(
+        mediamtx_adapter=original._mediamtx_adapter,
+        session_adapter=original._session_adapter,
+        streaming_service=original._streaming_service,
+        operational_runtime=original._operational_runtime,
+        media_profiles=(_profile(),),
+        dynamic_media_current_state_repository=dynamic_repository,
+        signal_health_operational_runtime=signal_runtime,
+        signal_media_mode="dynamic",
+        signal_media_max_age_seconds=30.0,
+    )
+
+    runtime.run_once(
+        node_id=NODE_ID,
+        instance_id=INSTANCE_ID,
+    )
+
+    kwargs = (
+        signal_runtime
+        .process_operational_current_state
+        .call_args.kwargs
+    )
+
+    assert kwargs["max_age_seconds"] == 30.0
+
+    legacy_repository.latest.assert_not_called()
+
+
+def test_legacy_mode_rejects_unused_dynamic_repository():
+    """Legacy mode must not silently accept unused dynamic storage."""
+
+    from app.noc.current_state.dynamic_media_current_state_repository import (
+        DynamicMediaCurrentStateRepository,
+    )
+
+    legacy_repository = Mock(
+        spec=MediaHealthCurrentStateRepository
+    )
+    dynamic_repository = Mock(
+        spec=DynamicMediaCurrentStateRepository
+    )
+    signal_runtime = Mock(
+        spec=SignalHealthOperationalRuntime
+    )
+
+    original, *_ = _build_runtime(
+        repository=legacy_repository,
+        signal_runtime=signal_runtime,
+    )
+
+    with pytest.raises(ValueError):
+        SessionObservationRuntime(
+            mediamtx_adapter=original._mediamtx_adapter,
+            session_adapter=original._session_adapter,
+            streaming_service=original._streaming_service,
+            operational_runtime=original._operational_runtime,
+            media_profiles=(_profile(),),
+            media_health_current_state_repository=legacy_repository,
+            dynamic_media_current_state_repository=dynamic_repository,
+            signal_health_operational_runtime=signal_runtime,
+            signal_media_mode="legacy",
+        )

@@ -33,6 +33,7 @@ class DynamicMediaStateBuilder:
         path_name: str,
         observed_at: datetime,
         inventory: ObservedMediaInventory,
+        observation_id: str | None = None,
     ) -> DynamicMediaCurrentState:
         if not isinstance(inventory, ObservedMediaInventory):
             raise TypeError(
@@ -71,4 +72,5 @@ class DynamicMediaStateBuilder:
             observed_at=observed_at,
             inventory=inventory,
             availability_health=health,
+            observation_id=observation_id,
         )

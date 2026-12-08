@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from app.domain.streaming.media_observation import (
     EvidenceAvailability,
+    FrameRateObservation,
 )
 
 
@@ -29,6 +30,16 @@ class ObservedMediaTrack:
     availability: EvidenceAvailability = (
         EvidenceAvailability.INSUFFICIENT
     )
+    profile: str | None = None
+    level: str | None = None
+    width: int | None = None
+    height: int | None = None
+    frame_rate: FrameRateObservation | None = None
+    sample_rate: int | None = None
+    channels: int | None = None
+    channel_layout: str | None = None
+    bit_rate: int | None = None
+    pixel_format: str | None = None
 
     def __post_init__(self) -> None:
         if (

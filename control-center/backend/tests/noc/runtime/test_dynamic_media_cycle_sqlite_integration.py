@@ -98,6 +98,9 @@ def test_operational_cycle_persists_three_independent_audio_inventories(
 
         profile_result.stabilized_health = health
         profile_result.dynamic_inventory = inventory
+        profile_result.dynamic_observation_id = (
+            f'synthetic-capture-{service_id}'
+        )
 
         profile_results.append(profile_result)
 
@@ -146,6 +149,9 @@ def test_operational_cycle_persists_three_independent_audio_inventories(
         assert state.profile_id == f"{service_id}-main"
         assert state.path_name == service_id
         assert state.observed_at == observed_at
+        assert state.observation_id == (
+            f'synthetic-capture-{service_id}'
+        )
 
         audio_tracks = [
             track

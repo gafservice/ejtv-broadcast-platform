@@ -215,8 +215,37 @@ class MediaMTXSessionAdapter:
             )
         )
 
-        packets_lost = self._safe_int(
-            self._first_available(
+        if protocol is SessionProtocol.SRT:
+            if role is SessionRole.PUBLISHER:
+                loss_value = self._first_available(
+                    item,
+                    "packetsReceivedLoss",
+                    "packetsLost",
+                )
+                retrans_value = self._first_available(
+                    item,
+                    "packetsReceivedRetrans",
+                    "packetsRetransmitted",
+                )
+                retrans_denominator = packets_received
+            elif role is SessionRole.READER:
+                loss_value = self._first_available(
+                    item,
+                    "packetsSendLoss",
+                    "packetsLost",
+                )
+                retrans_value = self._first_available(
+                    item,
+                    "packetsRetrans",
+                    "packetsRetransmitted",
+                )
+                retrans_denominator = packets_sent
+            else:
+                loss_value = None
+                retrans_value = None
+                retrans_denominator = 0
+        else:
+            loss_value = self._first_available(
                 item,
                 "packetsLost",
                 "packetsSendLoss",
@@ -224,10 +253,7 @@ class MediaMTXSessionAdapter:
                 "packetLoss",
                 "lostPackets",
             )
-        )
-
-        packets_retransmitted = self._safe_int(
-            self._first_available(
+            retrans_value = self._first_available(
                 item,
                 "packetsRetransmitted",
                 "packetsRetrans",
@@ -235,21 +261,32 @@ class MediaMTXSessionAdapter:
                 "retransmissions",
                 "retransPackets",
             )
+            retrans_denominator = packets_sent
+
+        packets_lost = self._safe_int(loss_value)
+        packets_retransmitted = self._safe_int(retrans_value)
+
+        packet_loss_rate = (
+            self._calculate_percentage(
+                numerator=packets_lost,
+                denominator=self._loss_denominator(
+                    packets_received=packets_received,
+                    packets_sent=packets_sent,
+                    packets_lost=packets_lost,
+                    role=role,
+                ),
+            )
+            if loss_value is not None
+            else None
         )
 
-        packet_loss_rate = self._calculate_percentage(
-            numerator=packets_lost,
-            denominator=self._loss_denominator(
-                packets_received=packets_received,
-                packets_sent=packets_sent,
-                packets_lost=packets_lost,
-                role=role,
-            ),
-        )
-
-        retransmission_rate = self._calculate_percentage(
-            numerator=packets_retransmitted,
-            denominator=packets_sent,
+        retransmission_rate = (
+            self._calculate_percentage(
+                numerator=packets_retransmitted,
+                denominator=retrans_denominator,
+            )
+            if retrans_value is not None
+            else None
         )
 
         rtt_ms = self._safe_optional_float(

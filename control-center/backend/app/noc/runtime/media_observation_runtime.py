@@ -16,6 +16,7 @@ persistence, events, alarms, dashboard rendering or runtime process ownership.
 """
 
 from __future__ import annotations
+from app.domain.streaming.media_operational_health_model import evaluate_operational_media_health
 
 import asyncio
 import logging
@@ -230,11 +231,46 @@ class MediaObservationRuntime:
                 observation=observation,
             )
 
-            instantaneous_health = (
-                self._health_evaluator.evaluate(
-                    evaluation=evaluation,
+
+            operational_health = (
+                evaluate_operational_media_health(
+                    profile_id=evaluation.profile_id,
+                    service_id=evaluation.service_id,
+                    path_name=evaluation.path_name,
+                    container_presence=(
+                        profile.container.presence
+                        if profile.container is not None
+                        else None
+                    ),
+                    container_availability=(
+                        observation.container.availability
+                        if observation.container is not None
+                        else None
+                    ),
+                    video_presence=(
+                        profile.video.presence
+                        if profile.video is not None
+                        else None
+                    ),
+                    video_availability=(
+                        observation.video.availability
+                        if observation.video is not None
+                        else None
+                    ),
+                    audio_presence=(
+                        profile.audio.presence
+                        if profile.audio is not None
+                        else None
+                    ),
+                    audio_availability=(
+                        observation.audio.availability
+                        if observation.audio is not None
+                        else None
+                    ),
                 )
             )
+
+            instantaneous_health = operational_health
 
             stabilized_health = self._stabilizer.stabilize(
                 health=instantaneous_health,

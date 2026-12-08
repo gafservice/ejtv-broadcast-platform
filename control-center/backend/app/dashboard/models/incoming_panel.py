@@ -41,6 +41,7 @@ class IncomingRowData:
     transport_source_id: str | None = None
     transport_observed_interruptions: int | None = None
     transport_observed_recoveries: int | None = None
+    media_health_status: HealthStatus | None = None
 
 
 @dataclass(frozen=True, slots=True)

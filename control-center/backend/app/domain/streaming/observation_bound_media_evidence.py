@@ -20,7 +20,7 @@ They do not independently prove producer provenance.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from app.domain.streaming.media_track_inventory import (
@@ -142,9 +142,102 @@ class ObservationBoundMediaEvidence:
                 "path identities do not match"
             )
 
-        return PerTrackEvidenceValidator().validate(
+        # The plan must describe tracks from this observation.
+        # This is consistency validation, not codec compliance.
+        observed_tracks = {
+            track.stream_index: track
+            for track in self.inventory.tracks
+        }
+
+        for planned_track in self.plan.tracks:
+            observed_track = observed_tracks.get(
+                planned_track.stream_index
+            )
+
+            if observed_track is None:
+                raise ValueError(
+                    "planned track is absent from observed inventory: "
+                    f"{planned_track.stream_index}"
+                )
+
+            observed_type = (
+                observed_track.component_type.strip().lower()
+            )
+            planned_type = (
+                planned_track.component_type.strip().lower()
+            )
+
+            if observed_type != planned_type:
+                raise ValueError(
+                    "planned component type differs from observation: "
+                    f"{planned_track.stream_index}"
+                )
+
+            observed_codec = (
+                observed_track.codec.strip().lower()
+                if observed_track.codec is not None
+                else None
+            )
+            planned_codec = (
+                planned_track.codec.strip().lower()
+                if planned_track.codec is not None
+                else None
+            )
+
+            if observed_codec != planned_codec:
+                raise ValueError(
+                    "planned codec differs from observation: "
+                    f"{planned_track.stream_index}"
+                )
+
+        # Validate individual measurement observation identity.
+        #
+        # Missing identity cannot certify a measurement.
+        # Mismatched identity is rejected explicitly.
+        #
+        # This validates declared identity consistency only.
+        # Independent producer provenance remains out of scope.
+
+        # STRUCTURAL_PREVALIDATION_RED005
+        #
+        # Validate the complete original batch before removing
+        # measurements without individual observation identity.
+        #
+        # This preserves rejection of unexpected tracks and
+        # measurements. The result is not used to certify health.
+
+        PerTrackEvidenceValidator().validate(
             plan=self.plan,
             batch=self.batch,
+            now=now,
+            max_age_seconds=max_age_seconds,
+        )
+
+        strict_evidence = []
+
+        for item in self.batch.evidence:
+            if item.observation_id is None:
+                continue
+
+            if (
+                item.observation_id
+                != self.inventory_observation_id
+            ):
+                raise ValueError(
+                    "individual evidence observation identity "
+                    "does not match inventory observation"
+                )
+
+            strict_evidence.append(item)
+
+        strict_batch = replace(
+            self.batch,
+            evidence=tuple(strict_evidence),
+        )
+
+        return PerTrackEvidenceValidator().validate(
+            plan=self.plan,
+            batch=strict_batch,
             now=now,
             max_age_seconds=max_age_seconds,
         )

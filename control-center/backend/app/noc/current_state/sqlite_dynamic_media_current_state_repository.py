@@ -13,6 +13,7 @@ from pathlib import Path
 
 from app.domain.streaming.media_observation import (
     EvidenceAvailability,
+    FrameRateObservation,
 )
 from app.domain.streaming.media_track_inventory import (
     ObservedMediaInventory,
@@ -127,6 +128,7 @@ class SQLiteDynamicMediaCurrentStateRepository(DynamicMediaCurrentStateRepositor
             "service_id": state.service_id,
             "path_name": state.path_name,
             "observed_at": state.observed_at.isoformat(),
+            "observation_id": state.observation_id,
             "inventory": {
                 "observation_complete": (
                     state.inventory.observation_complete
@@ -137,6 +139,23 @@ class SQLiteDynamicMediaCurrentStateRepository(DynamicMediaCurrentStateRepositor
                         "component_type": track.component_type,
                         "codec": track.codec,
                         "availability": track.availability.value,
+                        "profile": track.profile,
+                        "level": track.level,
+                        "width": track.width,
+                        "height": track.height,
+                        "frame_rate": (
+                            {
+                                "numerator": track.frame_rate.numerator,
+                                "denominator": track.frame_rate.denominator,
+                            }
+                            if track.frame_rate is not None
+                            else None
+                        ),
+                        "sample_rate": track.sample_rate,
+                        "channels": track.channels,
+                        "channel_layout": track.channel_layout,
+                        "bit_rate": track.bit_rate,
+                        "pixel_format": track.pixel_format,
                     }
                     for track in state.inventory.tracks
                 ],
@@ -176,6 +195,23 @@ class SQLiteDynamicMediaCurrentStateRepository(DynamicMediaCurrentStateRepositor
                 availability=EvidenceAvailability(
                     item["availability"]
                 ),
+                profile=item.get("profile"),
+                level=item.get("level"),
+                width=item.get("width"),
+                height=item.get("height"),
+                frame_rate=(
+                    FrameRateObservation(
+                        numerator=item["frame_rate"]["numerator"],
+                        denominator=item["frame_rate"]["denominator"],
+                    )
+                    if item.get("frame_rate") is not None
+                    else None
+                ),
+                sample_rate=item.get("sample_rate"),
+                channels=item.get("channels"),
+                channel_layout=item.get("channel_layout"),
+                bit_rate=item.get("bit_rate"),
+                pixel_format=item.get("pixel_format"),
             )
             for item in payload["inventory"]["tracks"]
         )
@@ -236,6 +272,7 @@ class SQLiteDynamicMediaCurrentStateRepository(DynamicMediaCurrentStateRepositor
             observed_at=observed_at,
             inventory=inventory,
             availability_health=health,
+            observation_id=payload.get("observation_id"),
         )
 
     def save(self, *, state: DynamicMediaCurrentState) -> None:

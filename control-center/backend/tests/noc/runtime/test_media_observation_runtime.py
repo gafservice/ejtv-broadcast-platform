@@ -154,12 +154,12 @@ def test_run_once_composes_one_resolvable_media_profile() -> None:
 
     assert (
         profile_result.instantaneous_health.status
-        is HealthStatus.HEALTHY
+        is HealthStatus.UNKNOWN
     )
 
     assert (
         profile_result.stabilized_health.status
-        is HealthStatus.HEALTHY
+        is HealthStatus.UNKNOWN
     )
 
 
@@ -326,13 +326,13 @@ def test_run_once_processes_multiple_profiles_in_order() -> None:
 
     assert all(
         item.instantaneous_health.status
-        is HealthStatus.HEALTHY
+        is HealthStatus.UNKNOWN
         for item in result.profiles
     )
 
     assert all(
         item.stabilized_health.status
-        is HealthStatus.HEALTHY
+        is HealthStatus.UNKNOWN
         for item in result.profiles
     )
 

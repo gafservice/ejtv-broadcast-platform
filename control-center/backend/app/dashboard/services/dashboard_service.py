@@ -1,4 +1,5 @@
 """Servicio de aplicación para construir datos del dashboard."""
+from app.domain.streaming.health import HealthStatus
 
 from urllib.parse import urlsplit
 
@@ -215,21 +216,57 @@ class DashboardService:
             signal_health_state = signal_health_by_path.get(
                 media_path.name
             )
-            health_status = (
-                signal_health_state.health.status
-                if signal_health_state is not None
-                else None
-            )
-            health_reason = (
-                signal_health_state.health.reason
-                if signal_health_state is not None
-                else None
-            )
-            health_since = (
-                signal_health_state.health_since
-                if signal_health_state is not None
-                else None
-            )
+            health_status = None
+            health_reason = None
+            health_since = None
+
+            if (
+                len(identities_by_path.get(media_path.name, ()))
+                > 1
+            ):
+                health_status = HealthStatus.UNKNOWN
+                health_reason = (
+                    "SIGNAL_HEALTH_IDENTITY_AMBIGUOUS"
+                )
+            elif signal_health_state is not None:
+                age_seconds = (
+                    snapshot.captured_at
+                    - signal_health_state.observed_at
+                ).total_seconds()
+
+                if age_seconds < 0:
+                    health_status = HealthStatus.UNKNOWN
+                    health_reason = (
+                        "SIGNAL_HEALTH_EVIDENCE_FUTURE"
+                    )
+                elif (
+                    age_seconds
+                    > self._signal_health_freshness_max_age_seconds
+                ):
+                    health_status = HealthStatus.UNKNOWN
+                    health_reason = (
+                        "SIGNAL_HEALTH_EVIDENCE_STALE"
+                    )
+                else:
+                    health_status = signal_health_state.health.status
+                    health_reason = signal_health_state.health.reason
+                    health_since = signal_health_state.health_since
+
+            media_health_status = None
+
+            if health_reason in (
+                "SIGNAL_HEALTH_IDENTITY_AMBIGUOUS",
+                "SIGNAL_HEALTH_EVIDENCE_FUTURE",
+                "SIGNAL_HEALTH_EVIDENCE_STALE",
+            ):
+                media_health_status = HealthStatus.UNKNOWN
+            elif (
+                signal_health_state is not None
+                and health_status is not None
+            ):
+                media_health_status = (
+                    signal_health_state.health.media_status
+                )
 
             publishers = publishers_by_path.get(
                 media_path.name,
@@ -336,6 +373,7 @@ class DashboardService:
                         else None
                     ),
                     health_status=health_status,
+                    media_health_status=media_health_status,
                     protocol=protocol,
                     remote_address=remote_address,
                     health_reason=health_reason,
@@ -426,8 +464,19 @@ class DashboardService:
     def __init__(
         self,
         network_rate_calculator: NetworkRateCalculator | None = None,
+        signal_health_freshness_max_age_seconds: float = 20.0,
     ) -> None:
         """Configura los calculadores usados por el servicio."""
+
+        if signal_health_freshness_max_age_seconds <= 0:
+            raise ValueError(
+                "signal_health_freshness_max_age_seconds "
+                "must be greater than zero."
+            )
+
+        self._signal_health_freshness_max_age_seconds = (
+            signal_health_freshness_max_age_seconds
+        )
 
         self._network_rate_calculator = (
             network_rate_calculator
